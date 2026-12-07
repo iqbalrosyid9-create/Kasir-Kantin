@@ -28,6 +28,8 @@
     #qr-reader__scan_region {
       background: transparent !important;
     }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
 <body class="min-h-screen text-slate-800 flex flex-col justify-between">
@@ -116,7 +118,7 @@
           <p id="dispOmzetHariIni" class="text-2xl font-extrabold text-amber-300 mt-0.5">Rp 0</p>
           <p class="text-[10px] text-teal-100 mt-0.5"><span id="dispJumlahTrx">0</span> transaksi tercatat</p>
         </div>
-        <button onclick="muatDataKasir()" title="Segarkan Data" class="w-10 h-10 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition">
+        <button onclick="muatDataKasir()" title="Segarkan Data & Stok" class="w-10 h-10 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition">
           <i id="iconRefreshPos" class="fa-solid fa-arrows-rotate"></i>
         </button>
       </div>
@@ -190,32 +192,80 @@
           </div>
         </div>
 
+        <!-- SWITCHER MODE: KATALOG MENU vs INPUT MANUAL -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button type="button" id="tabModeMenu" onclick="switchModeInput('menu')" class="py-2 px-3 rounded-lg text-xs font-extrabold bg-teal-700 text-white shadow-xs transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-utensils"></i>
+            <span>Pilih Menu</span>
+          </button>
+          <button type="button" id="tabModeManual" onclick="switchModeInput('manual')" class="py-2 px-3 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-calculator"></i>
+            <span>Input Manual</span>
+          </button>
+        </div>
+
         <form onsubmit="prosesBayarKantin(event)" class="space-y-3.5">
-          <!-- Input Nominal Cepat + Tombol Instan -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="inputNominalBelanja" class="text-xs font-bold text-slate-700">Nominal Belanja (Rp)</label>
-              <button type="button" onclick="setNominal(0)" class="text-[11px] font-bold text-rose-600 hover:underline">Reset Rp 0</button>
-            </div>
-            <div class="relative">
-              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-sm font-extrabold text-slate-400">Rp</span>
-              <input type="number" id="inputNominalBelanja" min="500" step="100" required placeholder="0"
-                class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-xl font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white transition" />
+
+          <!-- ========== MODE A: KATALOG MENU & STOK ========== -->
+          <div id="panelModeMenu" class="space-y-3">
+            <!-- Cari Menu & Filter Kategori -->
+            <div class="space-y-2">
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                  <i class="fa-solid fa-magnifying-glass text-[11px]"></i>
+                </span>
+                <input type="text" id="inputCariMenu" oninput="renderKatalogMenu()" placeholder="Cari menu jajanan..."
+                  class="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white" />
+              </div>
+              <div id="kategoriMenuBar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
             </div>
 
-            <!-- Tombol Nominal Instan (Tambah Nominal) -->
-            <div class="grid grid-cols-4 gap-1.5 mt-2">
-              <button type="button" onclick="tambahNominal(1000)" class="py-2 text-xs font-extrabold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-lg active:scale-95 transition">+1 rb</button>
-              <button type="button" onclick="tambahNominal(2000)" class="py-2 text-xs font-extrabold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-lg active:scale-95 transition">+2 rb</button>
-              <button type="button" onclick="tambahNominal(5000)" class="py-2 text-xs font-extrabold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-lg active:scale-95 transition">+5 rb</button>
-              <button type="button" onclick="tambahNominal(10000)" class="py-2 text-xs font-extrabold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg active:scale-95 transition">+10 rb</button>
+            <!-- Grid Katalog Menu -->
+            <div id="katalogMenuGrid" class="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-0.5"></div>
+
+            <!-- Keranjang Belanja -->
+            <div id="keranjangBox" class="hidden bg-teal-50/70 border border-teal-200 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between border-b border-teal-200/70 pb-1.5">
+                <span class="text-xs font-extrabold text-teal-900">
+                  <i class="fa-solid fa-basket-shopping mr-1"></i> Keranjang (<span id="keranjangCount">0</span> item)
+                </span>
+                <button type="button" onclick="kosongkanKeranjang()" class="text-[11px] font-bold text-rose-600 hover:underline">Hapus Semua</button>
+              </div>
+              <div id="keranjangList" class="divide-y divide-teal-100 max-h-40 overflow-y-auto"></div>
+              <div class="flex items-center justify-between pt-2 border-t border-teal-200">
+                <span class="text-xs font-bold text-teal-900">Total Belanja</span>
+                <span id="keranjangTotal" class="text-base font-extrabold text-teal-800">Rp 0</span>
+              </div>
             </div>
           </div>
 
-          <!-- Catatan Jajanan (Opsional) -->
+          <!-- ========== MODE B: INPUT NOMINAL MANUAL ========== -->
+          <div id="panelModeManual" class="hidden space-y-3">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="inputNominalBelanja" class="text-xs font-bold text-slate-700">Nominal Belanja (Rp)</label>
+                <button type="button" onclick="setNominal(0)" class="text-[11px] font-bold text-rose-600 hover:underline">Reset Rp 0</button>
+              </div>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-sm font-extrabold text-slate-400">Rp</span>
+                <input type="number" id="inputNominalBelanja" min="100" step="100" placeholder="0"
+                  class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-xl font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white transition" />
+              </div>
+
+              <!-- Tombol Nominal Instan -->
+              <div class="grid grid-cols-4 gap-1.5 mt-2">
+                <button type="button" onclick="tambahNominal(1000)" class="py-2 text-xs font-extrabold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-lg active:scale-95 transition">+1 rb</button>
+                <button type="button" onclick="tambahNominal(2000)" class="py-2 text-xs font-extrabold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-lg active:scale-95 transition">+2 rb</button>
+                <button type="button" onclick="tambahNominal(5000)" class="py-2 text-xs font-extrabold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-lg active:scale-95 transition">+5 rb</button>
+                <button type="button" onclick="tambahNominal(10000)" class="py-2 text-xs font-extrabold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg active:scale-95 transition">+10 rb</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Catatan Tambahan (Opsional, berlaku di kedua mode) -->
           <div>
-            <label for="inputCatatanJajan" class="block text-xs font-bold text-slate-700 mb-1">Catatan Belanja (Opsional)</label>
-            <input type="text" id="inputCatatanJajan" placeholder="Contoh: Es teh, gorengan, buku tulis"
+            <label for="inputCatatanJajan" class="block text-xs font-bold text-slate-700 mb-1">Catatan Tambahan (Opsional)</label>
+            <input type="text" id="inputCatatanJajan" placeholder="Contoh: Tanpa es / buku tulis"
               class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white transition" />
           </div>
 
@@ -237,7 +287,7 @@
 
           <button type="submit" id="btnBayarSekarang" class="w-full py-3.5 bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-teal-700/25 transition flex items-center justify-center gap-2 active:scale-[0.99]">
             <i class="fa-solid fa-check-circle text-base"></i>
-            <span>Proses Pembayaran</span>
+            <span id="btnBayarLabel">Proses Pembayaran</span>
           </button>
         </form>
       </div>
@@ -297,12 +347,17 @@
     const API_URL = "https://script.google.com/macros/s/AKfycbwiku-hOfT9_BUWZyTOCW2VlqGp4Rim9QQ8I2BEX_pTO0EXfvh1Y27a8eNYktHRIi15/exec";
 
     let daftarKantin = [];
-    let activeKantin = null; // { id, nama, pin, asrama }
+    let activeKantin = null; // { id, nama, asrama }
     let daftarSantri = [];
+    let daftarMenu = [];
     let riwayatHariIni = [];
     let selectedSantri = null;
     let html5QrCode = null;
     let deferredPrompt = null;
+
+    let modeInput = 'menu'; // 'menu' | 'manual'
+    let selectedKategori = 'ALL';
+    let keranjang = {}; // { [idMenu]: { id, nama, harga, stok, qty } }
 
     // Service Worker Auto-Update
     if ('serviceWorker' in navigator) {
@@ -366,29 +421,42 @@
       }
     }
 
-    function handleLoginKasir(e) {
+    async function handleLoginKasir(e) {
       e.preventDefault();
       const idKantin = document.getElementById('selectKantin').value;
       const pinInput = document.getElementById('inputPinKasir').value.trim();
       const errBox = document.getElementById('loginError');
       const errText = document.getElementById('loginErrorText');
+      const btn = document.getElementById('btnLoginKasir');
       errBox.classList.add('hidden');
 
-      const found = daftarKantin.find(k => k.id === idKantin);
-      if (!found) {
+      if (!idKantin) {
         errText.textContent = "Silakan pilih unit kantin terlebih dahulu.";
         errBox.classList.remove('hidden');
         return;
       }
-      if (String(found.pin) !== pinInput) {
-        errText.textContent = "PIN Kasir salah untuk " + found.nama + ".";
-        errBox.classList.remove('hidden');
-        return;
-      }
 
-      activeKantin = found;
-      localStorage.setItem('pos_kantin_session', JSON.stringify(found));
-      masukDashboardPos();
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Memeriksa PIN...</span>';
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'loginKasir', id_kantin: idKantin, pin_kasir: pinInput })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || "PIN Kasir salah.");
+
+        activeKantin = data.kantin;
+        localStorage.setItem('pos_kantin_session', JSON.stringify(activeKantin));
+        masukDashboardPos();
+      } catch (err) {
+        errText.textContent = err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Buka Kasir Kantin</span>';
+      }
     }
 
     function masukDashboardPos() {
@@ -406,6 +474,8 @@
       localStorage.removeItem('pos_kantin_session');
       activeKantin = null;
       selectedSantri = null;
+      daftarMenu = [];
+      keranjang = {};
       document.getElementById('inputPinKasir').value = '';
       document.getElementById('posSection').classList.add('hidden');
       document.getElementById('btnLogout').classList.add('hidden');
@@ -426,6 +496,7 @@
 
         daftarSantri = data.santri || [];
         riwayatHariIni = data.riwayat || [];
+        daftarMenu = data.menu || [];
 
         document.getElementById('santriCountBadge').textContent = `${daftarSantri.length} santri (${activeKantin.asrama || 'Semua'})`;
         const totalOmzet = riwayatHariIni.reduce((acc, item) => acc + (Number(item.nominal) || 0), 0);
@@ -433,6 +504,8 @@
         document.getElementById('dispJumlahTrx').textContent = riwayatHariIni.length;
 
         renderRiwayatKantin();
+        renderKategoriMenu();
+        renderKatalogMenu();
 
         if (selectedSantri) {
           const updated = daftarSantri.find(s => s.nis === selectedSantri.nis);
@@ -443,6 +516,196 @@
       } finally {
         setTimeout(() => icon.classList.remove('fa-spin'), 400);
       }
+    }
+
+    // =========================================================================
+    // MODE INPUT: KATALOG MENU vs INPUT MANUAL
+    // =========================================================================
+    function switchModeInput(mode) {
+      modeInput = mode;
+      const btnMenu = document.getElementById('tabModeMenu');
+      const btnManual = document.getElementById('tabModeManual');
+      const panelMenu = document.getElementById('panelModeMenu');
+      const panelManual = document.getElementById('panelModeManual');
+
+      if (mode === 'menu') {
+        btnMenu.className = "py-2 px-3 rounded-lg text-xs font-extrabold bg-teal-700 text-white shadow-xs transition flex items-center justify-center gap-1.5";
+        btnManual.className = "py-2 px-3 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition flex items-center justify-center gap-1.5";
+        panelMenu.classList.remove('hidden');
+        panelManual.classList.add('hidden');
+        renderKategoriMenu();
+        renderKatalogMenu();
+        renderKeranjang();
+      } else {
+        btnManual.className = "py-2 px-3 rounded-lg text-xs font-extrabold bg-teal-700 text-white shadow-xs transition flex items-center justify-center gap-1.5";
+        btnMenu.className = "py-2 px-3 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition flex items-center justify-center gap-1.5";
+        panelManual.classList.remove('hidden');
+        panelMenu.classList.add('hidden');
+        updateTombolBayar();
+      }
+    }
+
+    function renderKategoriMenu() {
+      const bar = document.getElementById('kategoriMenuBar');
+      if (!bar) return;
+      const katSet = new Set(['ALL']);
+      daftarMenu.forEach(m => { if (m.kategori) katSet.add(m.kategori); });
+      const kats = Array.from(katSet);
+
+      bar.innerHTML = kats.map(k => {
+        const active = selectedKategori === k;
+        const label = k === 'ALL' ? 'Semua' : k;
+        return `<button type="button" onclick="pilihKategoriMenu('${escapeAttr(k)}')" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${active ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-teal-50'}">${escapeHtml(label)}</button>`;
+      }).join('');
+    }
+
+    function pilihKategoriMenu(kat) {
+      selectedKategori = kat;
+      renderKategoriMenu();
+      renderKatalogMenu();
+    }
+
+    function renderKatalogMenu() {
+      const grid = document.getElementById('katalogMenuGrid');
+      if (!grid) return;
+
+      const q = (document.getElementById('inputCariMenu')?.value || '').trim().toLowerCase();
+      const filtered = daftarMenu.filter(m => {
+        const matchKat = selectedKategori === 'ALL' || m.kategori === selectedKategori;
+        const matchQ = !q || m.nama.toLowerCase().includes(q) || m.kategori.toLowerCase().includes(q);
+        return matchKat && matchQ;
+      });
+
+      if (daftarMenu.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-2 py-6 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200 px-3">
+            <i class="fa-solid fa-box-open text-xl mb-1 opacity-60"></i>
+            <p class="text-xs font-semibold text-slate-500">Katalog menu belum diisi</p>
+            <p class="text-[10px] mt-0.5">Isi sheet <strong>Menu_Kantin</strong> di Spreadsheet atau gunakan tab <strong>Input Manual</strong>.</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-2 py-5 text-center text-xs text-slate-400">Menu tidak ditemukan.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(m => {
+        const inCart = keranjang[m.id]?.qty || 0;
+        const isTracked = m.stok >= 0;
+        const sisaStok = isTracked ? Math.max(0, m.stok - inCart) : -1;
+        const isHabis = isTracked && m.stok <= 0;
+
+        let stokBadge = '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Tersedia</span>';
+        if (isHabis) {
+          stokBadge = '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">Habis</span>';
+        } else if (isTracked) {
+          const badgeColor = sisaStok <= 5 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700';
+          stokBadge = `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${badgeColor}">Stok: ${sisaStok}</span>`;
+        }
+
+        const borderClass = inCart > 0
+          ? 'border-teal-500 bg-teal-50/70 ring-1 ring-teal-400'
+          : isHabis
+            ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
+            : 'border-slate-200 bg-white hover:border-teal-300 active:scale-[0.98]';
+
+        return `
+          <button type="button" ${isHabis ? 'disabled' : ''} onclick="tambahKeKeranjang('${escapeAttr(m.id)}')" class="relative text-left p-2.5 rounded-xl border transition flex flex-col justify-between min-h-[76px] ${borderClass}">
+            ${inCart > 0 ? `<span class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-teal-700 text-white text-[10px] font-extrabold flex items-center justify-center shadow">${inCart}</span>` : ''}
+            <p class="text-xs font-extrabold text-slate-800 leading-tight line-clamp-2 pr-2">${escapeHtml(m.nama)}</p>
+            <div class="flex items-center justify-between gap-1 mt-2">
+              <span class="text-xs font-extrabold text-teal-700">${formatRupiah(m.harga)}</span>
+              ${stokBadge}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function tambahKeKeranjang(idMenu) {
+      const m = daftarMenu.find(item => item.id === idMenu);
+      if (!m) return;
+      const currentQty = keranjang[idMenu]?.qty || 0;
+      if (m.stok >= 0 && currentQty >= m.stok) {
+        alert(`Stok ${m.nama} hanya tersisa ${m.stok}.`);
+        return;
+      }
+      keranjang[idMenu] = { id: m.id, nama: m.nama, harga: m.harga, stok: m.stok, qty: currentQty + 1 };
+      renderKatalogMenu();
+      renderKeranjang();
+    }
+
+    function ubahQtyKeranjang(idMenu, delta) {
+      const item = keranjang[idMenu];
+      if (!item) return;
+      const nextQty = item.qty + delta;
+      if (nextQty <= 0) {
+        delete keranjang[idMenu];
+      } else if (item.stok >= 0 && nextQty > item.stok) {
+        alert(`Stok ${item.nama} hanya tersisa ${item.stok}.`);
+        return;
+      } else {
+        item.qty = nextQty;
+      }
+      renderKatalogMenu();
+      renderKeranjang();
+    }
+
+    function kosongkanKeranjang() {
+      keranjang = {};
+      renderKatalogMenu();
+      renderKeranjang();
+    }
+
+    function getTotalKeranjang() {
+      return Object.values(keranjang).reduce((sum, it) => sum + (it.harga * it.qty), 0);
+    }
+
+    function renderKeranjang() {
+      const box = document.getElementById('keranjangBox');
+      const listEl = document.getElementById('keranjangList');
+      const items = Object.values(keranjang);
+
+      if (items.length === 0) {
+        box.classList.add('hidden');
+        updateTombolBayar();
+        return;
+      }
+
+      box.classList.remove('hidden');
+      const totalItem = items.reduce((s, it) => s + it.qty, 0);
+      const totalHarga = getTotalKeranjang();
+
+      document.getElementById('keranjangCount').textContent = totalItem;
+      document.getElementById('keranjangTotal').textContent = formatRupiah(totalHarga);
+
+      listEl.innerHTML = items.map(it => `
+        <div class="py-1.5 flex items-center justify-between gap-2 text-xs">
+          <div class="min-w-0 flex-1">
+            <p class="font-bold text-slate-800 truncate">${escapeHtml(it.nama)}</p>
+            <p class="text-[10px] text-slate-500">${formatRupiah(it.harga)} × ${it.qty} = <strong class="text-teal-700">${formatRupiah(it.harga * it.qty)}</strong></p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="ubahQtyKeranjang('${escapeAttr(it.id)}', -1)" class="w-6 h-6 rounded-lg bg-white border border-slate-300 text-slate-700 font-extrabold flex items-center justify-center hover:bg-rose-50">-</button>
+            <span class="w-5 text-center font-extrabold text-slate-800">${it.qty}</span>
+            <button type="button" onclick="ubahQtyKeranjang('${escapeAttr(it.id)}', 1)" class="w-6 h-6 rounded-lg bg-teal-700 text-white font-extrabold flex items-center justify-center hover:bg-teal-800">+</button>
+          </div>
+        </div>
+      `).join('');
+
+      updateTombolBayar();
+    }
+
+    function updateTombolBayar() {
+      const lbl = document.getElementById('btnBayarLabel');
+      if (!lbl) return;
+      const total = modeInput === 'menu'
+        ? getTotalKeranjang()
+        : (Number(document.getElementById('inputNominalBelanja').value) || 0);
+      lbl.textContent = total > 0 ? `Bayar ${formatRupiah(total)}` : 'Proses Pembayaran';
     }
 
     // =========================================================================
@@ -515,10 +778,10 @@
         box.innerHTML = '<p class="p-3 text-xs text-slate-400 text-center">Santri tidak ditemukan</p>';
       } else {
         box.innerHTML = matches.map(s => `
-          <button type="button" onclick='pilihSantriByNis("${s.nis}")' class="w-full px-3.5 py-2.5 text-left hover:bg-teal-50 flex items-center justify-between transition">
+          <button type="button" onclick='pilihSantriByNis("${escapeAttr(s.nis)}")' class="w-full px-3.5 py-2.5 text-left hover:bg-teal-50 flex items-center justify-between transition">
             <div>
-              <p class="text-xs font-bold text-slate-800">${s.nama}</p>
-              <p class="text-[10px] text-slate-500">NIS: ${s.nis} • Kelas ${s.kelas} • ${s.asrama || 'Putra'}</p>
+              <p class="text-xs font-bold text-slate-800">${escapeHtml(s.nama)}</p>
+              <p class="text-[10px] text-slate-500">NIS: ${escapeHtml(s.nis)} • Kelas ${escapeHtml(s.kelas)} • ${escapeHtml(s.asrama || 'Putra')}</p>
             </div>
             <span class="text-xs font-extrabold text-emerald-700">${formatRupiah(s.saldo)}</span>
           </button>
@@ -534,6 +797,7 @@
 
     function pilihSantri(santri) {
       selectedSantri = santri;
+      keranjang = {};
       document.getElementById('hasilCariList').classList.add('hidden');
       document.getElementById('inputCariSantri').value = '';
       document.getElementById('posError').classList.add('hidden');
@@ -561,11 +825,14 @@
       document.getElementById('inputCatatanJajan').value = '';
       document.getElementById('inputPinSantri').value = '';
       document.getElementById('checkoutCard').classList.remove('hidden');
-      document.getElementById('inputNominalBelanja').focus();
+
+      // Default ke mode menu jika katalog tersedia, kalau kosong langsung mode manual
+      switchModeInput(daftarMenu.length > 0 ? 'menu' : 'manual');
     }
 
     function resetPilihanSantri() {
       selectedSantri = null;
+      keranjang = {};
       document.getElementById('checkoutCard').classList.add('hidden');
       document.getElementById('posError').classList.add('hidden');
     }
@@ -573,28 +840,50 @@
     // =========================================================================
     // NOMINAL INSTAN & PROSES PEMBAYARAN
     // =========================================================================
+    document.getElementById('inputNominalBelanja').addEventListener('input', updateTombolBayar);
+
     function tambahNominal(tambah) {
       const input = document.getElementById('inputNominalBelanja');
       const current = Number(input.value) || 0;
       input.value = current + tambah;
+      updateTombolBayar();
     }
 
     function setNominal(val) {
       document.getElementById('inputNominalBelanja').value = val === 0 ? '' : val;
+      updateTombolBayar();
     }
 
     async function prosesBayarKantin(e) {
       e.preventDefault();
       if (!selectedSantri || !activeKantin) return;
 
-      const nominal = Number(document.getElementById('inputNominalBelanja').value);
-      const catatan = document.getElementById('inputCatatanJajan').value.trim();
-      const pinSantri = document.getElementById('inputPinSantri').value.trim();
       const errBox = document.getElementById('posError');
       const errText = document.getElementById('posErrorText');
       const btn = document.getElementById('btnBayarSekarang');
+      const catatanTambahan = document.getElementById('inputCatatanJajan').value.trim();
+      const pinSantri = document.getElementById('inputPinSantri').value.trim();
 
       errBox.classList.add('hidden');
+
+      let nominal = 0;
+      let itemsPayload = [];
+      let catatanFinal = catatanTambahan;
+
+      if (modeInput === 'menu') {
+        const cartItems = Object.values(keranjang);
+        if (cartItems.length === 0) {
+          errText.textContent = "Pilih minimal 1 menu dari katalog atau pindah ke tab Input Manual.";
+          errBox.classList.remove('hidden');
+          return;
+        }
+        nominal = getTotalKeranjang();
+        itemsPayload = cartItems.map(it => ({ id: it.id, qty: it.qty }));
+        const ringkasanMenu = cartItems.map(it => `${it.qty}x ${it.nama}`).join(', ');
+        catatanFinal = catatanTambahan ? `${ringkasanMenu} (${catatanTambahan})` : ringkasanMenu;
+      } else {
+        nominal = Number(document.getElementById('inputNominalBelanja').value);
+      }
 
       if (!nominal || nominal <= 0) {
         errText.textContent = "Masukkan nominal belanja yang valid.";
@@ -635,7 +924,8 @@
             pin_santri: pinSantri,
             nominal: Math.round(nominal),
             kantin: activeKantin.nama,
-            catatan: catatan
+            catatan: catatanFinal,
+            items: itemsPayload
           })
         });
         const result = await res.json();
@@ -656,7 +946,8 @@
         errBox.classList.remove('hidden');
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-check-circle text-base"></i> <span>Proses Pembayaran</span>';
+        btn.innerHTML = '<i class="fa-solid fa-check-circle text-base"></i> <span id="btnBayarLabel">Proses Pembayaran</span>';
+        updateTombolBayar();
       }
     }
 
@@ -670,7 +961,7 @@
         container.innerHTML = `
           <div class="py-6 text-center text-slate-400">
             <i class="fa-solid fa-receipt text-xl mb-1 opacity-50"></i>
-            <p class="text-xs">Belum ada transaksi di ${activeKantin.nama} hari ini.</p>
+            <p class="text-xs">Belum ada transaksi di ${escapeHtml(activeKantin.nama)} hari ini.</p>
           </div>
         `;
         return;
@@ -679,12 +970,12 @@
       container.innerHTML = riwayatHariIni.map(item => `
         <div class="py-2.5 flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <p class="text-xs font-bold text-slate-800 truncate">${item.nama} <span class="text-[10px] font-normal text-slate-400">(${item.nis})</span></p>
-            <p class="text-[11px] text-slate-500 truncate">${item.keterangan}</p>
+            <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(item.nama)} <span class="text-[10px] font-normal text-slate-400">(${escapeHtml(item.nis)})</span></p>
+            <p class="text-[11px] text-slate-500 truncate">${escapeHtml(item.keterangan)}</p>
           </div>
           <div class="text-right shrink-0">
             <p class="text-xs font-extrabold text-teal-700">${formatRupiah(item.nominal)}</p>
-            <p class="text-[10px] text-slate-400">${item.jam || ''}</p>
+            <p class="text-[10px] text-slate-400">${escapeHtml(item.jam || '')}</p>
           </div>
         </div>
       `).join('');
@@ -694,6 +985,14 @@
       const val = Number(num) || 0;
       const prefix = val < 0 ? '-Rp ' : 'Rp ';
       return prefix + Math.abs(val).toLocaleString('id-ID');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? '').replace(/['"\\]/g, '');
     }
   </script>
 </body>
