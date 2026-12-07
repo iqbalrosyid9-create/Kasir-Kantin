@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kasir-kantin-auto-v1';
+const CACHE_NAME = 'kasir-kantin-auto-v2';
 const ASSETS = [
   './',
   './index.html',
